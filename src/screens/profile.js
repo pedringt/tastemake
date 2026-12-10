@@ -541,11 +541,13 @@ const shortDate = (iso) => {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 };
 
+const NUMBER_WORDS = [null, "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
 function featuredCorrectionPanel(activeHypotheses) {
   if (!isViewingExample()) return "";
   const featured = featuredCorrection(state);
   if (!featured) return "";
-  const { pattern, said, answer, inferred, later } = featured;
+  const { pattern, said, answer, inferred, later, removed } = featured;
   const titles = new Map(evidenceRecords(state).map((row) => [row.ref, row.title]));
   const inferredFrom = (inferred?.supports ?? []).map((ref) => titles.get(ref)).filter(Boolean);
   const position = activeHypotheses.findIndex((item) => item.id === pattern.id);
@@ -561,9 +563,22 @@ function featuredCorrectionPanel(activeHypotheses) {
     said.excludedDomains?.length ? `Not for ${said.excludedDomains.map((id) => domainById(id)?.label ?? id).join(", ")}.` : "",
     doesntFit.length ? `She said ${doesntFit.length === 1 ? "this title doesn’t" : "these titles don’t"} fit the description: ${doesntFit.join(", ")}.` : ""
   ].filter(Boolean).join(" ") || "No further detail was recorded with it.";
+  // Dec 10 (Paige): titles she took off the pattern are a change to its evidence, so the panel says so, and
+  // names what the pattern rests on now. Every title comes from the saved profile. Wording and level are only
+  // called unchanged when the saved before-state matches the current pattern.
+  const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+  const removedTitles = (removed ?? []).map((ref) => titles.get(ref)).filter(Boolean);
+  const nowRestsOn = (pattern.supports ?? []).map((ref) => titles.get(ref)).filter(Boolean);
+  const sameWordingAndLevel = Boolean(inferred) && inferred.claim === pattern.claim && inferred.level === pattern.strength;
+  const tookOff = removedTitles.length > 0 && !later.length;
   const since = later.length
     ? `Tastemake has revised the pattern ${later.length === 1 ? "once" : `${later.length} times`} since; the Full profile shows the current version.`
-    : "No change to the pattern has been recorded since her answer: its wording, evidence and level are the same.";
+    : tookOff
+      ? `${list(removedTitles)} ${removedTitles.length === 1 ? "is" : "are"} no longer cited by this pattern.${nowRestsOn.length ? ` It now rests on ${nowRestsOn.length === 1 ? "one title" : `${NUMBER_WORDS[nowRestsOn.length] ?? nowRestsOn.length} titles`}: ${list(nowRestsOn)}.` : ""}${sameWordingAndLevel ? " Its wording and level are unchanged." : ""}`
+      : "No change to the pattern has been recorded since her answer: its wording, evidence and level are the same.";
+  const changes = tookOff && said.says === "partial"
+    ? `${since} Tastemake builds its shortlist without using her answer, and no effect on recommendations has been measured.`
+    : `${since} ${USE[said.says]} This example makes no AI calls, and no effect on recommendations has been measured.`;
   return `
     <section class="profile-featured-correction" aria-labelledby="featured-correction-title" data-featured-correction="${esc(pattern.id)}">
       <p class="kicker">A correction Paige made</p>
@@ -572,7 +587,7 @@ function featuredCorrectionPanel(activeHypotheses) {
       <p class="featured-correction-where">${esc(where)}</p>
       <dl class="featured-correction-steps">
         <div>
-          <dt>What Tastemake inferred</dt>
+          <dt>What Tastemake inferred (before her answer)</dt>
           <dd>${inferred
             ? `“${esc(inferred.claim)}”${inferred.level ? ` <span class="featured-correction-meta">${esc(inferred.level.charAt(0).toUpperCase() + inferred.level.slice(1))}${inferredFrom.length ? `, from ${inferredFrom.length} thing${inferredFrom.length === 1 ? "" : "s"} she tried: ${inferredFrom.map((title) => esc(title)).join(", ")}` : ""}.</span>` : ""}`
             : "The pattern as Tastemake had it before her answer wasn't saved."}</dd>
@@ -583,7 +598,7 @@ function featuredCorrectionPanel(activeHypotheses) {
         </div>
         <div>
           <dt>What it changes</dt>
-          <dd>${esc(since)} ${esc(USE[said.says])} This example makes no AI calls, and no effect on recommendations has been measured.</dd>
+          <dd>${esc(changes)}</dd>
         </div>
       </dl>
       <button class="button button-secondary" type="button" data-profile-view="full">See it in the full profile</button>
