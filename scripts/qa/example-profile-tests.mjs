@@ -134,7 +134,22 @@ check("it never claims recommendations improved", !/improv|better|more accurate/
 check("it links to the full profile", panel.includes('data-profile-view="full"'));
 // Nov 7: it says whose answers these are, and describes the shortlist and live AI separately, as shipped.
 check("it introduces whose answer it is", panel.includes("You’re viewing Paige’s Example Profile, so this is her own answer"));
-check("Partly matches the shipped wording", panel.includes("Tastemake builds its shortlist without using her answer") && panel.includes("treat this pattern more cautiously") && !/narrow/i.test(panel));
+check("Partly says the shortlist doesn't use her answer", panel.includes("Tastemake builds its shortlist without using her answer") && !/narrow/i.test(panel));
+// Dec 10 (Paige): her own removals are a change. The panel names them and what the pattern rests on now, from
+// the saved profile, and no longer says the evidence is the same.
+const featuredPattern = state.modelHypotheses.find((p) => p.id === FEATURED);
+eq("the removed titles are the pattern's excluded refs", [...featured.removed].sort().join(","), [...featuredPattern.excludedRefs].sort().join(","));
+check("the before-state is labeled as before her answer", panel.includes("What Tastemake inferred (before her answer)"));
+check("it says the removed titles are no longer cited", panel.includes("Resident Evil 7: Biohazard and Resident Evil 4 are no longer cited by this pattern."));
+check("it names what the pattern rests on now", panel.includes("It now rests on six titles: BioShock, Silent Hill 2, Silent Hill: Townfall, The Witness, Portal 2 and Inside. Its wording and level are unchanged."));
+check("it no longer says the evidence is the same", !panel.includes("evidence and level are the same"));
+{
+  const saved = state.modelHypotheses;
+  state.modelHypotheses = saved.map((p) => (p.id === FEATURED ? { ...p, claim: `${p.claim} Changed.` } : p));
+  const copy = renderProfile().match(/<section class="profile-featured-correction"[\s\S]*?<\/section>/)?.[0] ?? "";
+  check("changed wording is never called unchanged", copy.includes("no longer cited by this pattern") && !copy.includes("wording and level are unchanged"));
+  state.modelHypotheses = saved;
+}
 for (const says of ["partial", "not-me", "unsure"]) {
   const saved = state.patternStatements;
   state.patternStatements = saved.map((x) => (x.hypothesisId === FEATURED ? { ...x, says } : x));
