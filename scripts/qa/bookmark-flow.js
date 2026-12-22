@@ -431,6 +431,20 @@ export async function run() {
     check("a creator can be added by name",state.exclusions.some(e=>e.id==="creator:stephen king")&&Boolean($('[data-mine-never-remove="creator:stephen king"]')));
     await act('[data-mine-never-remove="creator:stephen king"]',200);
     check("and removed again",!state.exclusions.length);
+
+    // Dec 21 QA (TM-19): changing a rating under Manage ratings closed the whole list and dropped focus to
+    // <body>. The list and the row's Change now stay open, with focus on the rating just chosen.
+    const openRow=(id)=>{ $(".mine-evidence-manager").open=true; const edit=$(`[data-mine-id="${id}"] .mine-row-edit`); if(edit) edit.open=true; };
+    openRow(firstId);
+    await act(`[data-mine-item="${firstId}"][data-mine-action="liked"]`,200);
+    check("Manage ratings: the new rating is saved",state.feedbackByRecommendation[firstId]?.detail==="liked-before",state.feedbackByRecommendation[firstId]?.detail);
+    check("Manage ratings: the list and the row's Change stay open",$(".mine-evidence-manager")?.open===true&&$(`[data-mine-id="${firstId}"] .mine-row-edit`)?.open===true);
+    check("Manage ratings: focus stays on the rating just chosen",document.activeElement===$(`[data-mine-item="${firstId}"][data-mine-action="liked"]`)&&document.activeElement.getAttribute("aria-pressed")==="true",document.activeElement?.outerHTML?.slice(0,120));
+    await act(`[data-mine-item="${firstId}"][data-mine-action="loved"]`,200);
+    check("Manage ratings: and again when it is changed back",state.feedbackByRecommendation[firstId]?.detail==="loved-before"&&document.activeElement===$(`[data-mine-item="${firstId}"][data-mine-action="loved"]`),document.activeElement?.outerHTML?.slice(0,120));
+    openRow(thirdId);
+    await act(`[data-mine-item="${thirdId}"][data-mine-action="remove"]`,200);
+    check("Manage ratings: Remove lands on a neighbouring row's control, not the page",!state.feedbackByRecommendation[thirdId]&&$(".mine-evidence-manager")?.open===true&&Boolean(document.activeElement?.matches?.(".mine-row .mine-row-edit > summary, .mine-row .mine-action"))&&document.activeElement.getClientRects().length>0,document.activeElement?.outerHTML?.slice(0,120));
   }
 
   // No-AI mode (Oct 20 smoke test): when the AI budget is used up, every surface says so calmly.

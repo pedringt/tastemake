@@ -51,7 +51,9 @@ export function handleMineSubmit(event, { render, restoreFocus, announce }) {
 
 export function mineRemoveFocusAfter(rowEl) {
   const next = rowEl?.nextElementSibling ?? rowEl?.previousElementSibling;
-  if (next?.dataset.mineId) return `[data-mine-id="${next.dataset.mineId}"] .mine-action`;
+  // Dec 21 QA (TM-19): a rating row's buttons sit inside its closed "Change", which can't take focus, so
+  // the neighbouring row's Change itself is the target.
+  if (next?.dataset.mineId) return `[data-mine-id="${next.dataset.mineId}"] :is(.mine-row-edit > summary, .mine-row > .mine-actions .mine-action)`;
   if (next?.dataset.mineSaid) return `[data-mine-said="${next.dataset.mineSaid}"] .mine-action`;
   if (next?.dataset.mineBlind) return `[data-mine-blind="${next.dataset.mineBlind}"] .mine-action`;
   return null;
