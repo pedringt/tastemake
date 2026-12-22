@@ -42,7 +42,7 @@ import { initSearch } from "./components/search.js";
 import { AI_LOADING, cancelRequest } from "./ai/requests.js";
 import { createCandidatePrefetcher } from "./ai/prefetch.js";
 import { refreshProfileHypotheses } from "./ai/hypothesis-profile.js";
-import { focusSelectorFor, restoreFocusIn } from "./actions/focus.js";
+import { focusSelectorFor, nearestPickControl, restoreFocusIn } from "./actions/focus.js";
 import { handleMineChange, handleMineClick, handleMineSubmit, openMine } from "./actions/mine.js";
 import { renderRecovery } from "./components/recovery.js";
 import { setAsideNoticeHtml } from "./components/set-aside.js";
@@ -522,13 +522,14 @@ function navigate(screen, { replace = false, scroll = true, libraryView = "saved
   maybeLoadBrowse();
 }
 
-function renderPreservingPosition(selector, focusSelector = null) {
+// fallbackFor (optional) is called after the render, for a focus target to use when focusSelector finds nothing.
+function renderPreservingPosition(selector, focusSelector = null, fallbackFor = null) {
   const before = document.querySelector(selector);
   const beforeTop = before?.getBoundingClientRect().top;
 
   render();
   updateStepper();
-  restoreFocus(focusSelector);
+  restoreFocus(focusSelector, fallbackFor?.() || app);
 
   if (beforeTop === undefined) return;
   const after = document.querySelector(selector);
@@ -538,8 +539,8 @@ function renderPreservingPosition(selector, focusSelector = null) {
   window.scrollBy({ top: afterTop - beforeTop, left: 0, behavior: "auto" });
 }
 
-function renderPreservingCardPosition(itemId, focusSelector = null) {
-  renderPreservingPosition(`[data-rec-id="${itemId}"]`, focusSelector);
+function renderPreservingCardPosition(itemId, focusSelector = null, fallbackFor = null) {
+  renderPreservingPosition(`[data-rec-id="${itemId}"]`, focusSelector, fallbackFor);
 }
 
 // "What put you off?" (Nov 14): src/actions/dismissal-note.js. The live region keeps only the last message,
@@ -1106,9 +1107,12 @@ app.addEventListener("click", async (event) => {
       if (outcome === "save" || outcome === "not-interested") state.recommendationFeedbackItemId = null;
       const prompted = outcome === "not-interested" && ["recommendations", "browse"].includes(state.screen) && openDismissalPrompt(itemId, state.screen);
       if (outcome !== "not-interested") closeDismissalPrompt(itemId);
+      // Dec 21 QA (TM-03): focus stays in the pick. Save / Not interested close the editor, so it lands on the
+      // pick's Change button (as Close and Escape do); a tried answer keeps the editor open, so it stays on the
+      // answer just chosen (focusSelectorFor) with the optional follow-ups next in the tab order.
       renderPreservingCardPosition(itemId, outcome === "save" || outcome === "not-interested"
-        ? `[data-feedback-item="${itemId}"][data-experience-path="not-tried"]`
-        : focusSelector);
+        ? `[data-feedback-edit="${itemId}"]`
+        : focusSelector, () => nearestPickControl(app, itemId));
       announceReaction(itemId, prompted ? withNoteOffer : announce);
       if (rated) primeProfileInBackground();
     }

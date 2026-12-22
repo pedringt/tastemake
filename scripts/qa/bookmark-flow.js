@@ -215,6 +215,26 @@ export async function run() {
   await act(`[data-feedback-item="${firstId}"][data-experience-outcome="loved"]`);
   check("experienced reaction is recorded",state.feedbackByRecommendation[firstId]?.detail==="loved-before",state.feedbackByRecommendation[firstId]?.detail);
 
+  // Dec 21 QA (TM-03): after an answer, focus stays in the pick. It used to drop to <main>, so the next Tab
+  // started again at the top of the page.
+  const focusIs=(selector)=>Boolean($(selector))&&document.activeElement===$(selector);
+  const focusDetail=()=>document.activeElement?.outerHTML?.slice(0,120);
+  check("after Loved it, focus stays on that answer with its follow-ups next",focusIs(`[data-feedback-item="${firstId}"][data-experience-outcome="loved"]`),focusDetail());
+  const thirdId=state.recommendationSets[0].map(x=>x.id).find(id=>!state.feedbackByRecommendation[id]);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-path="not-tried"]`);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-outcome="save"]`);
+  check("after Save, focus lands on the pick's Change button",state.feedbackByRecommendation[thirdId]?.detail==="bookmarked"&&focusIs(`[data-feedback-edit="${thirdId}"]`),focusDetail());
+  await act(`[data-feedback-edit="${thirdId}"]`);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-outcome="not-interested"]`);
+  check("after Not interested, focus lands on the pick's Change button",state.feedbackByRecommendation[thirdId]?.detail==="not-interested"&&focusIs(`[data-feedback-edit="${thirdId}"]`),focusDetail());
+  {
+    const { nearestPickControl }=await import("/src/actions/focus.js");
+    const inPick=nearestPickControl($("#app"),thirdId);
+    check("focus fallback picks a visible control in the same pick",inPick?.closest("[data-rec-id]")?.dataset.recId===thirdId&&inPick.getClientRects().length>0,inPick?.outerHTML?.slice(0,120));
+    const gone=nearestPickControl($("#app"),"no-such-pick");
+    check("focus fallback for a pick that is gone is More recommendations or nothing, never another pick",gone===null||gone.matches('[data-action="keep-discovering"]'),gone?.outerHTML?.slice(0,120));
+  }
+
   // Taste Profile may only show model output. No demo hypotheses.
   await act('[data-action="view-model"]',350);
   check("profile requested/generated live hypotheses",state.modelHypotheses.length===2,state.modelHypotheses.length);
