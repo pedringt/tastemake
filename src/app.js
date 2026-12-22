@@ -1347,6 +1347,8 @@ app.addEventListener("click", async (event) => {
   if (action === "view-model") navigate("model");
   if (action === "retry-profile") maybeRefreshProfile({ force: true, keepFocus: true });
   if (action === "show-recs") {
+    // Dec 21 QA (TM-02): Library is open before four favorites and its footer has this button too.
+    if (!canAccess("recommendations")) return;
     if (state.recommendationSets.length) navigate("recommendations");
     else if (state.aiStatus !== AI_LOADING) await runInitialRecommendations({ render, updateStepper, announce, navigate, prefetch: candidatePrefetcher });
   }
@@ -1384,6 +1386,9 @@ document.addEventListener("click", (event) => {
   if (!isPlainLeftClick) return;
 
   event.preventDefault();
+  // Dec 21 QA (TM-02): a locked step is only greyed out (aria-disabled), so its click still arrives here, and
+  // so does Enter (a link's Enter is a click). With one favorite that started a real recommendations request.
+  if (!canAccess(jump.dataset.stepJump)) return;
   if (jump.dataset.stepJump === "recommendations" && !state.recommendationSets.length && state.aiStatus !== AI_LOADING) {
     void runInitialRecommendations({ render, updateStepper, announce, navigate, prefetch: candidatePrefetcher });
     return;

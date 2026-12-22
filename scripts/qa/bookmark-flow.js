@@ -107,6 +107,28 @@ export async function run() {
   check("fresh Favorites has four empty slots",$$(".starter-placeholder").length===4,$$(".starter-placeholder").length);
   check("no favorites are preseeded",state.selectedFavorites.size===0,state.selectedFavorites.size);
 
+  // Dec 21 QA (TM-02): a locked step is greyed out (aria-disabled), not removed. Activating it must do nothing.
+  // With one favorite it used to send a real recommendations request and keep that set for later. Library is
+  // open before four favorites and has its own Recommendations button, so that door is checked too.
+  const lockedStep=(name)=>$(`[data-step-jump="${name}"]`)?.getAttribute("aria-disabled")==="true";
+  check("Recommendations and Taste Profile are locked before four favorites",lockedStep("recommendations")&&lockedStep("model"));
+  await act('[data-step-jump="recommendations"]',200);
+  check("a locked Recommendations step sends no request with no favorites",recCalls===0,recCalls);
+  state.selectedFavorites.add(favs[0].id); state.customItems[favs[0].id]=favs[0];
+  await act('[data-step-jump="favorites"]');
+  check("still locked with one favorite",lockedStep("recommendations")&&$$(".starter-card").length===1,$$(".starter-card").length);
+  await act('[data-step-jump="recommendations"]',200);
+  check("a locked Recommendations step sends no request with one favorite",recCalls===0,recCalls);
+  await act('[data-step-jump="model"]',150);
+  check("a locked Taste Profile step goes nowhere",state.screen==="favorites",state.screen);
+  await act('[data-step-jump="library"]',150);
+  if($('[data-action="show-recs"]')) await act('[data-action="show-recs"]',200);
+  check("Library's Recommendations button sends no request before four favorites",state.screen==="library"&&recCalls===0,`${state.screen}/${recCalls}`);
+  check("nothing was stored or started by the locked steps",state.recommendationSets.length===0&&state.aiStatus!=="loading"&&!state.onboarded&&!/"recommendationSets":\[\[/.test(localStorage.getItem("tastemake:test-state:v1")||""),`${state.recommendationSets.length}/${state.aiStatus}/${state.onboarded}`);
+  state.selectedFavorites.clear(); state.customItems={};
+  await act('[data-step-jump="favorites"]');
+  check("back to an empty Favorites screen",state.screen==="favorites"&&$$(".starter-placeholder").length===4,`${state.screen}/${$$(".starter-placeholder").length}`);
+
   // Search All must include Play before the Play filter is selected.
   await act("#open-search");
   await type("#search-input","test");
