@@ -71,12 +71,16 @@ Full rulebook: [evidence-contract.md](evidence-contract.md). Validator rules: [a
 - **Untried items are never taste evidence.** Save, Not interested, searching, browsing and filters can only steer what comes next.
 - **Favorites means tried only.** A Favorite is a strong positive layered on an experienced item.
 - **One miss never weakens a pattern**; it takes two tried-and-disliked items.
-- **Starter favorites are not tried evidence.** They can be cited, but they can't raise a pattern above "emerging" (#231).
+- **Favorites picked during setup count as tried once setup ends.** The first time the user reaches Recommendations, each one becomes a Loved reaction plus a Favorite, and from then on it counts like any other tried item when a pattern's level and cross-domain status are set. Only while setup is still in progress are they `starter-favorite` records, which never count as tried. (Paige, Dec 23. This replaces #231's rule that starter favorites could not raise a pattern above "emerging": the app has turned them into tried reactions at the end of setup since #117, so that rule never applied to a real profile.)
 - **Cross-domain patterns need tried evidence in both areas** (#229).
 - User corrections ("Not really me", etc.) outrank model inference. Novelty, sequel and franchise suppression is deterministic and the model can't override it.
 - No seeded or demo data.
 
 ## Current state and open work (Oct 24)
+
+**Dec 23 addendum (the rest of this section is still the Oct 24 picture; read `git log` for what shipped between):**
+- **Dec 21 QA fixes are on production** (PR #388, `main` `882002f`): a greyed-out step link no longer navigates or calls the API (TM-02), two keyboard-focus fixes (TM-03, TM-19), and `.vercelignore` keeps repo docs, scripts and eval data off the public site (TM-15). The full report is in the ai-learning repo, `docs/qa/prod-deep-qa-2026-12-21-tastemake.md`.
+- **Setup favorites count as tried once setup ends** (Paige, Dec 23; QA finding TM-01). The app already behaved this way; the written rule (#231) said otherwise. The rule, `evidence-contract.md` and the comments in `src/model/evidence-rules.js` and `src/model/library.js` now match the app. No behavior changed.
 
 **Shipped Oct 20–24 (all on production):**
 - **Recommendations and explanations:** #247 distinct explanations; #260 per-set repetition checks (stress eval); #268 no-AI picks name what they share with a favorite; #272 no raw catalog tags in reasons; #274 second-set headline; #282 (#250 PR 2) reasons with direction reach the picks prompt, candidate books carry approved themes, items with reasons win evidence ties, `--suite reasons` eval.

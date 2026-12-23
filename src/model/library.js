@@ -54,9 +54,13 @@ export function dislikedItems(state) {
 // onboarding completes: each starter item becomes a normal "Loved it" reaction plus a Favorite flag
 // (exactly what choosing it as a starter Favorite already meant), then selectedFavorites is cleared so
 // nothing after this point can add to it. This does not change any item's taste weight or evidence
-// class -- starter-favorite already counted as full experienced-strong-positive evidence; it only
+// class -- starter-favorite already counted as full experienced-strong-positive evidence -- and it
 // changes which state field represents that fact, so it can be corrected/un-favorited through the
 // same Library flow as everything else instead of a separate onboarding-only mechanism.
+// It does change the record's kind, from starter-favorite to experienced-favorite, and that matters in
+// one place: evidence-rules.js counts only non-starter records as tried when it sets a pattern's level
+// and cross-domain status. So from this point the favorites picked during setup count as tried.
+// Paige confirmed that as the rule on Dec 23 (Dec 21 QA, TM-01); it replaces #231.
 export function migrateStarterFavorites(state) {
   for (const id of state.selectedFavorites) {
     const item = state.customItems[id];

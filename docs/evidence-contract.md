@@ -26,11 +26,11 @@ Every action falls into exactly one class:
 
 | Generic kind | Class | Taste weight | UI today (Oct 2026) |
 |---|---|---:|---|
-| experienced-favorite | experienced | +3 | A Loved item the user also marked Favorite (after onboarding) |
+| experienced-favorite | experienced | +3 | A Loved item the user also marked Favorite. That includes the favorites picked during setup, from the moment setup ends (see starter-favorite) |
 | experienced-strong-positive | experienced | +2 | Tried it → Loved it |
 | experienced-positive | experienced | +1.25 | Tried it → Liked it |
 | experienced-negative | experienced | −2 | Tried it → Didn't like it |
-| starter-favorite | experienced | +3 | Picked on Favorites (experienced + loved by definition). Not counted as *tried* when setting a pattern's level (#231) |
+| starter-favorite | experienced | +3 | Picked on Favorites during setup (experienced + loved by definition). This kind exists only until setup ends: the first time the user reaches Recommendations, each one becomes a Loved reaction plus a Favorite (`experienced-favorite`) and counts as tried like any other. While it is still a starter-favorite it is not counted as *tried* when setting a pattern's level (Dec 23, replacing #231) |
 | intent-positive | intent | 0 | Legacy: untried "More" (no longer offered since #192; old saved data may still carry it) |
 | intent-negative | intent | 0 | Legacy: untried "Less" (same) |
 | intent-declined | intent | 0 | Not tried → Not interested |
@@ -96,6 +96,8 @@ The deterministic fallback uses a **fixed, pre-written starting set**. When live
 | **Strong** | Three or more tried things back it, and at least two more back it than count against it |
 | **Still learning** | Something the user tried didn't land, and it isn't clearly backed. One miss never weakens a pattern |
 | **Less certain** | Two or more misses that outweigh the support |
+
+"Tried" in this table includes the favorites picked during setup, once setup ends (Paige, Dec 23): by then each is a Loved reaction plus a Favorite. A pattern backed by three of them can be Strong on the first profile.
 
 Two different ideas are kept apart: a pattern can be **plausible as a starting point** (inferred) while being **weakly validated** (not yet confirmed by anything the user tried). Favorites are experienced strong-positive evidence. In a live profile they may support a working hypothesis when that hypothesis explicitly cites them; deterministic legacy patterns still rely on tagged reaction evidence because the original Favorites catalog has no pattern tags. A Blind Spot that says a pattern *held up* removes that miss from the count against it.
 
