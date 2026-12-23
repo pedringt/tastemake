@@ -29,15 +29,19 @@ export function domainScope(evidence) {
   return { scope: { supported, contradicted, untested }, crossDomain };
 }
 
-// Starter favorites make a pattern plausible as a starting point, but nothing the user tried has tested
-// it yet (evidence-contract.md, "Emerging"). Only Loved / Liked / disliked reactions test a pattern, so
-// the level and cross-domain caps below both count through this one filter.
+// While setup is in progress, a favorite is a `starter-favorite` record: it makes a pattern plausible as a
+// starting point but does not count as tried, so the level and cross-domain caps below both count through
+// this one filter. That kind exists only until setup ends. migrateStarterFavorites (library.js) then turns
+// each one into a Loved reaction plus a Favorite (`experienced-favorite`), which this filter keeps: from
+// there on, favorites picked during setup count as tried like any other item. Paige confirmed that as the
+// rule on Dec 23 (it replaces #231, under which they could never raise a pattern above "emerging").
 export const triedRecords = (records) => records.filter((r) => r.kind !== "starter-favorite");
 
 // The strongest level the cited evidence allows (evidence-contract.md, #26; mirrors patternConfidence in
 // tastemap.js): "supported" needs at least one tried thing backing it and more backing it than against;
-// "strong" needs 3+ tried things backing it, two clear of what counts against it. Starter favorites may
-// still be cited as support, but a pattern resting only on them stays "emerging".
+// "strong" needs 3+ tried things backing it, two clear of what counts against it. A record that is still
+// a starter-favorite (setup not finished) may be cited as support, but a pattern resting only on those stays
+// "emerging". After setup the same favorites are tried records and count here.
 export function allowedLevel(supportRecords, counterRecords) {
   const tried = triedRecords(supportRecords).length;
   const against = counterRecords.length;
@@ -51,9 +55,10 @@ export const evidenceRows = (records) => records.map((r) => ({ item: { id: r.ite
 
 // #228: the furthest a cross-domain link may go. Docs (evidence-contract.md): "Emerging: a starting
 // pattern. Nothing the user tried has tested it yet", and cross-domain links "must be supported by
-// evidence in both areas, not assumed". Starter favorites make a pattern plausible as a starting
-// point but do not test a link between areas, so only things the user tried (Loved / Liked / disliked
-// reactions) count here. The eval (cold-4, starter-6: at most "untested"; cross-domain: one loved
+// evidence in both areas, not assumed". A record that is still a starter-favorite (setup not finished)
+// makes a pattern plausible as a starting point but does not test a link between areas, so only things
+// the user tried count here: Loved / Liked / disliked reactions, which after setup includes the favorites
+// picked during it (Dec 23). The eval (cold-4, starter-6: at most "untested"; cross-domain: one loved
 // thing in each of two areas, at most "tentative") encodes the same rule.
 export function allowedCrossDomain(supportRecords, counterRecords) {
   return domainScope({ supports: evidenceRows(triedRecords(supportRecords)), against: evidenceRows(counterRecords), heldUp: [] }).crossDomain;

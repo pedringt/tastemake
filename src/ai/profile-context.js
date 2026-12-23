@@ -7,7 +7,7 @@ import { typeById } from "../data/domains.js";
 // long-running profile that was ~77% of the prompt.
 //
 // What the model still gets, for every experienced row (evidence-contract.md):
-//   - which kind of experience it was (starter favorite vs tried, #231; loved / liked / disliked; starred
+//   - which kind of experience it was (starter favorite while setup is in progress vs tried; loved / liked / disliked; starred
 //     favorite), as the group the row sits in;
 //   - its domains (cross-domain rules), title, type when the domains do not imply it, resolved-or-not facts
 //     (year, creator, genres) and the user's refinements;
