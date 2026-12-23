@@ -107,6 +107,28 @@ export async function run() {
   check("fresh Favorites has four empty slots",$$(".starter-placeholder").length===4,$$(".starter-placeholder").length);
   check("no favorites are preseeded",state.selectedFavorites.size===0,state.selectedFavorites.size);
 
+  // Dec 21 QA (TM-02): a locked step is greyed out (aria-disabled), not removed. Activating it must do nothing.
+  // With one favorite it used to send a real recommendations request and keep that set for later. Library is
+  // open before four favorites and has its own Recommendations button, so that door is checked too.
+  const lockedStep=(name)=>$(`[data-step-jump="${name}"]`)?.getAttribute("aria-disabled")==="true";
+  check("Recommendations and Taste Profile are locked before four favorites",lockedStep("recommendations")&&lockedStep("model"));
+  await act('[data-step-jump="recommendations"]',200);
+  check("a locked Recommendations step sends no request with no favorites",recCalls===0,recCalls);
+  state.selectedFavorites.add(favs[0].id); state.customItems[favs[0].id]=favs[0];
+  await act('[data-step-jump="favorites"]');
+  check("still locked with one favorite",lockedStep("recommendations")&&$$(".starter-card").length===1,$$(".starter-card").length);
+  await act('[data-step-jump="recommendations"]',200);
+  check("a locked Recommendations step sends no request with one favorite",recCalls===0,recCalls);
+  await act('[data-step-jump="model"]',150);
+  check("a locked Taste Profile step goes nowhere",state.screen==="favorites",state.screen);
+  await act('[data-step-jump="library"]',150);
+  if($('[data-action="show-recs"]')) await act('[data-action="show-recs"]',200);
+  check("Library's Recommendations button sends no request before four favorites",state.screen==="library"&&recCalls===0,`${state.screen}/${recCalls}`);
+  check("nothing was stored or started by the locked steps",state.recommendationSets.length===0&&state.aiStatus!=="loading"&&!state.onboarded&&!/"recommendationSets":\[\[/.test(localStorage.getItem("tastemake:test-state:v1")||""),`${state.recommendationSets.length}/${state.aiStatus}/${state.onboarded}`);
+  state.selectedFavorites.clear(); state.customItems={};
+  await act('[data-step-jump="favorites"]');
+  check("back to an empty Favorites screen",state.screen==="favorites"&&$$(".starter-placeholder").length===4,`${state.screen}/${$$(".starter-placeholder").length}`);
+
   // Search All must include Play before the Play filter is selected.
   await act("#open-search");
   await type("#search-input","test");
@@ -192,6 +214,26 @@ export async function run() {
   await act(`[data-feedback-item="${firstId}"][data-experience-path="tried"]`);
   await act(`[data-feedback-item="${firstId}"][data-experience-outcome="loved"]`);
   check("experienced reaction is recorded",state.feedbackByRecommendation[firstId]?.detail==="loved-before",state.feedbackByRecommendation[firstId]?.detail);
+
+  // Dec 21 QA (TM-03): after an answer, focus stays in the pick. It used to drop to <main>, so the next Tab
+  // started again at the top of the page.
+  const focusIs=(selector)=>Boolean($(selector))&&document.activeElement===$(selector);
+  const focusDetail=()=>document.activeElement?.outerHTML?.slice(0,120);
+  check("after Loved it, focus stays on that answer with its follow-ups next",focusIs(`[data-feedback-item="${firstId}"][data-experience-outcome="loved"]`),focusDetail());
+  const thirdId=state.recommendationSets[0].map(x=>x.id).find(id=>!state.feedbackByRecommendation[id]);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-path="not-tried"]`);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-outcome="save"]`);
+  check("after Save, focus lands on the pick's Change button",state.feedbackByRecommendation[thirdId]?.detail==="bookmarked"&&focusIs(`[data-feedback-edit="${thirdId}"]`),focusDetail());
+  await act(`[data-feedback-edit="${thirdId}"]`);
+  await act(`[data-feedback-item="${thirdId}"][data-experience-outcome="not-interested"]`);
+  check("after Not interested, focus lands on the pick's Change button",state.feedbackByRecommendation[thirdId]?.detail==="not-interested"&&focusIs(`[data-feedback-edit="${thirdId}"]`),focusDetail());
+  {
+    const { nearestPickControl }=await import("/src/actions/focus.js");
+    const inPick=nearestPickControl($("#app"),thirdId);
+    check("focus fallback picks a visible control in the same pick",inPick?.closest("[data-rec-id]")?.dataset.recId===thirdId&&inPick.getClientRects().length>0,inPick?.outerHTML?.slice(0,120));
+    const gone=nearestPickControl($("#app"),"no-such-pick");
+    check("focus fallback for a pick that is gone is More recommendations or nothing, never another pick",gone===null||gone.matches('[data-action="keep-discovering"]'),gone?.outerHTML?.slice(0,120));
+  }
 
   // Taste Profile may only show model output. No demo hypotheses.
   await act('[data-action="view-model"]',350);
@@ -389,6 +431,20 @@ export async function run() {
     check("a creator can be added by name",state.exclusions.some(e=>e.id==="creator:stephen king")&&Boolean($('[data-mine-never-remove="creator:stephen king"]')));
     await act('[data-mine-never-remove="creator:stephen king"]',200);
     check("and removed again",!state.exclusions.length);
+
+    // Dec 21 QA (TM-19): changing a rating under Manage ratings closed the whole list and dropped focus to
+    // <body>. The list and the row's Change now stay open, with focus on the rating just chosen.
+    const openRow=(id)=>{ $(".mine-evidence-manager").open=true; const edit=$(`[data-mine-id="${id}"] .mine-row-edit`); if(edit) edit.open=true; };
+    openRow(firstId);
+    await act(`[data-mine-item="${firstId}"][data-mine-action="liked"]`,200);
+    check("Manage ratings: the new rating is saved",state.feedbackByRecommendation[firstId]?.detail==="liked-before",state.feedbackByRecommendation[firstId]?.detail);
+    check("Manage ratings: the list and the row's Change stay open",$(".mine-evidence-manager")?.open===true&&$(`[data-mine-id="${firstId}"] .mine-row-edit`)?.open===true);
+    check("Manage ratings: focus stays on the rating just chosen",document.activeElement===$(`[data-mine-item="${firstId}"][data-mine-action="liked"]`)&&document.activeElement.getAttribute("aria-pressed")==="true",document.activeElement?.outerHTML?.slice(0,120));
+    await act(`[data-mine-item="${firstId}"][data-mine-action="loved"]`,200);
+    check("Manage ratings: and again when it is changed back",state.feedbackByRecommendation[firstId]?.detail==="loved-before"&&document.activeElement===$(`[data-mine-item="${firstId}"][data-mine-action="loved"]`),document.activeElement?.outerHTML?.slice(0,120));
+    openRow(thirdId);
+    await act(`[data-mine-item="${thirdId}"][data-mine-action="remove"]`,200);
+    check("Manage ratings: Remove lands on a neighbouring row's control, not the page",!state.feedbackByRecommendation[thirdId]&&$(".mine-evidence-manager")?.open===true&&Boolean(document.activeElement?.matches?.(".mine-row .mine-row-edit > summary, .mine-row .mine-action"))&&document.activeElement.getClientRects().length>0,document.activeElement?.outerHTML?.slice(0,120));
   }
 
   // No-AI mode (Oct 20 smoke test): when the AI budget is used up, every surface says so calmly.

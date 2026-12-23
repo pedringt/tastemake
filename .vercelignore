@@ -1,1 +1,18 @@
+# Repository files that are not part of the deployed app (Dec 21 QA, TM-15). There is no build step:
+# the repo root is served as static files, and a path listed here is removed from the deployment for
+# the serverless functions too. Before adding a line, run `node scripts/qa/vercelignore-tests.mjs`: it
+# fails if an api/*.mjs file, anything one imports, or anything the page loads or fetches would be removed.
+# Plain paths from the repo root only, no wildcards. Never list src/, styles/, api/ or the whole of
+# data/ (the page fetches /data/example-profile.json).
 scripts/
+/docs/
+/notes/
+/experiments/
+/.github/
+/.claude/
+/README.md
+/data/training.json
+/data/holdout.json
+# Local-only folders (kept out of git through .git/info/exclude). Listed for a CLI deploy from a checkout that has them.
+/research_notes/
+/reports/

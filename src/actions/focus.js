@@ -8,6 +8,8 @@ export function focusSelectorFor(el) {
   if (d.feedbackItem && d.rating) return `[data-feedback-item="${d.feedbackItem}"][data-rating="${d.rating}"]`;
   if (d.feedbackItem && d.feedbackDetail) return `[data-feedback-item="${d.feedbackItem}"][data-feedback-detail="${d.feedbackDetail}"]`;
   if (d.feedbackItem && d.feedbackRefinement) return `[data-feedback-item="${d.feedbackItem}"][data-feedback-refinement="${d.feedbackRefinement}"]`;
+  // Dec 21 QA (TM-03): Loved / Liked / Didn't like had no entry, so focus fell to the page after each one.
+  if (d.feedbackItem && d.experienceOutcome) return `[data-feedback-item="${d.feedbackItem}"][data-experience-outcome="${d.experienceOutcome}"]`;
   if (d.bookmarkItem && d.bookmarkAction) return `[data-bookmark-item="${d.bookmarkItem}"][data-bookmark-action="${d.bookmarkAction}"]`;
   if (d.libraryItem && d.libraryAction) return `[data-library-item="${d.libraryItem}"][data-library-action="${d.libraryAction}"]`;
   if (d.blindItem && d.blindAction) return `[data-blind-item="${d.blindItem}"][data-blind-action="${d.blindAction}"]${d.blindValue ? `[data-blind-value="${d.blindValue}"]` : ""}`;
@@ -32,4 +34,18 @@ export function focusSelectorFor(el) {
 export function restoreFocusIn(app, selector, fallback = app) {
   const target = (selector && app.querySelector(selector)) || fallback;
   target.focus({ preventScroll: true });
+}
+
+// Dec 21 QA (TM-03): where focus goes after reacting to a pick when its usual target is not on the page:
+// the first usable control in the same pick, else in the next pick, else "More recommendations". Without
+// it focus fell to the page, and the next Tab started again from the top.
+export function nearestPickControl(app, itemId) {
+  const usable = (el) => !el.disabled && el.getClientRects().length > 0;
+  const cards = [...app.querySelectorAll("[data-rec-id]")];
+  const index = cards.findIndex((card) => card.dataset.recId === itemId);
+  for (const card of index < 0 ? [] : cards.slice(index)) {
+    const control = [...card.querySelectorAll("button, summary, textarea")].find(usable);
+    if (control) return control;
+  }
+  return [...app.querySelectorAll('[data-action="keep-discovering"]')].find(usable) ?? null;
 }

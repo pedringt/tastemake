@@ -76,6 +76,7 @@ const SUITES = [
   "latency-tests.mjs",
   "stress-eval-tests.mjs",
   "security-headers-tests.mjs",
+  "vercelignore-tests.mjs",
   "ai-status-tests.mjs",
   "learning-panel-tests.mjs",
   "support-fit-tests.mjs",

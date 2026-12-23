@@ -26,11 +26,13 @@ function actionButton(id, action, label, pressed = false, extra = "") {
 // problem with a collapsed "Change" disclosure (library-reaction-edit in screens/library.js); this
 // mirrors that exact pattern rather than inventing a new one, so title/medium/status/source stay
 // visible at a glance and the buttons only appear once someone actually wants to change something.
+// Dec 21 QA (TM-19): data-keep-open (see render() in app.js) keeps an open "Change", and the list it sits in,
+// open across the re-render a rating change causes. They used to close, which hid the button focus returns to.
 function row(entry) {
   const { id, item } = entry;
   const controls = entry.starter
     ? `<div class="mine-actions"><button class="button button-quiet mine-action" type="button" data-action="back-favorites">Edit favorites</button></div>`
-    : `<details class="mine-row-edit">
+    : `<details class="mine-row-edit" data-keep-open="mine-row-${esc(id)}">
         <summary>Change</summary>
         <div class="mine-actions" role="group" aria-label="Change what you told Tastemake about ${esc(item.title)}">
           ${actionButton(id, "loved", "Loved it", Boolean(entry.loved))}
@@ -298,7 +300,7 @@ export function renderMine() {
         </div>
       </section>
 
-      <details class="mine-evidence-manager">
+      <details class="mine-evidence-manager" data-keep-open="mine-evidence-manager">
         <summary>
           <span><strong>Manage ratings & corrections</strong><small>Open this only when you want to change something you've told Tastemake.</small></span>
           <span class="mine-count">${told.total}</span>
