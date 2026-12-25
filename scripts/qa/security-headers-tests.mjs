@@ -49,6 +49,9 @@ eq("X-Content-Type-Options", headers["x-content-type-options"], "nosniff");
 eq("Referrer-Policy", headers["referrer-policy"], "strict-origin-when-cross-origin");
 eq("Permissions-Policy", headers["permissions-policy"], "camera=(), microphone=(), geolocation=()");
 eq("X-Frame-Options", headers["x-frame-options"], "DENY");
+// Dec 24: Tastemake asks search engines not to list it. A header also covers files a <meta> tag cannot.
+// There is no robots.txt on purpose: a crawler blocked from a page never sees this header.
+eq("X-Robots-Tag", headers["x-robots-tag"], "noindex, nofollow");
 
 // Enforcing since Nov 3, after a week in Report-Only with zero violations across every page and look.
 const cspText = headers["content-security-policy"] ?? "";
